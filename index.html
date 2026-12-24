@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050308" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Galaxy Christmas Tree · 星河粒子圣诞树</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/long-cang/index.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes/index.css" media="print" onload="this.media='all'" />
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/long-cang/index.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes/index.css" />
+  </noscript>
+</head>
+<body class="intro-pending">
+  <canvas id="scene" aria-label="3D 星河粒子圣诞树交互画布" tabindex="0"></canvas>
+
+  <div class="year-mark" id="year-mark">2026</div>
+
+  <h1
+    id="greeting"
+    class="greeting"
+    title="点击编辑祝福语（Enter 确认）"
+    aria-label="圣诞祝福语，点击可修改"
+  >Merry Christmas</h1>
+
+  <div class="toolbar" role="toolbar" aria-label="圣诞树控制栏">
+    <button id="btn-rotate" class="tool-btn icon-btn" title="暂停/继续旋转 (Space)" aria-label="暂停自动旋转">❚❚</button>
+    <button id="btn-replay" class="tool-btn icon-btn" title="重播开场动画 (I)" aria-label="重播开场动画">✦</button>
+    <button id="btn-slice" class="tool-btn" type="button" title="光刃切割圣诞树 (C)" aria-label="光刃切割">切割</button>
+    <button id="btn-mode" class="tool-btn" title="切换圣诞树与星云散开 (X)" aria-label="切换树形或星云模式">
+      <span id="mode-label">星云散开</span>
+    </button>
+    <button id="btn-photo-fireworks" class="tool-btn" type="button" aria-pressed="false">烟花秀</button>
+
+    <div class="divider" aria-hidden="true"></div>
+
+    <div id="theme-group" class="theme-group" role="group" aria-label="主题配色切换"></div>
+
+    <div class="divider mobile-break" aria-hidden="true"></div>
+
+    <label class="quality-wrap" for="select-quality">
+      <span class="quality-title">画质</span>
+      <select id="select-quality" aria-label="渲染画质">
+        <option value="low">流畅</option>
+        <option value="medium" selected>标准</option>
+        <option value="high">精细</option>
+      </select>
+    </label>
+
+    <button id="btn-cam" class="tool-btn cam-btn" title="开启摄像头手势交互" aria-label="开启或关闭手势控制">
+      <span class="cam-dot" aria-hidden="true"></span>
+      <span>手势</span>
+    </button>
+    <button id="btn-photos" class="tool-btn" title="管理交互照片挂件 (G)" aria-label="管理照片挂件">
+      <span>照片</span>
+      <span id="photo-badge" class="photo-badge hidden">0</span>
+    </button>
+    <button id="btn-blessing" class="tool-btn" title="编辑开场结束后的祝福文字" aria-label="编辑祝福文字">祝福</button>
+    <a id="make-own-tree" class="tool-btn hidden">制作我的圣诞树</a>
+
+    <button id="btn-reset" class="tool-btn" title="重置视角 (R)" aria-label="重置相机视角">重置</button>
+    <button id="btn-toolbar-landscape" class="tool-btn" type="button" hidden>横屏</button>
+    <button id="btn-full" class="tool-btn" type="button" title="切换全屏 (F)" aria-label="切换全屏">全屏</button>
+    <button id="btn-music-next" class="tool-btn" type="button" title="切换内置圣诞曲目 (N)" aria-label="切换下一首圣诞曲目">切歌</button>
+    <button id="btn-toolbar-hide" class="tool-btn" title="隐藏控制栏 (H)" aria-label="收起设置">收起</button>
+    <div id="status" class="status">正在点亮星河…</div>
+  </div>
+  <button id="btn-toolbar-show" class="toolbar-restore hidden" type="button" title="展开设置 (H)" aria-label="展开设置">
+    <svg class="toolbar-restore-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <span class="toolbar-restore-label">设置</span>
+  </button>
+  <button id="btn-landscape" class="landscape-toggle" type="button" hidden>横屏</button>
+  <button id="btn-next-track" class="next-track-toggle" type="button" title="切歌：下一首 (N)" aria-label="切换下一首">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 5l9 7-9 7V5z"/>
+      <path d="M15 5l9 7-9 7V5z"/>
+    </svg>
+  </button>
+  <button id="btn-sound" class="sound-toggle pending" type="button" title="音乐已默认开启，点击开始播放 (M)" aria-label="音乐已默认开启，点击开始播放" aria-pressed="true">
+    <svg class="sound-icon sound-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18V5l11-2v13"/>
+      <circle cx="6" cy="18" r="3"/>
+      <circle cx="17" cy="16" r="3"/>
+    </svg>
+    <svg class="sound-icon sound-icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18V5l11-2v13"/>
+      <circle cx="6" cy="18" r="3"/>
+      <circle cx="17" cy="16" r="3"/>
+      <path d="M3 3l18 18"/>
+    </svg>
+  </button>
+
+  <div id="intro-poetry" class="intro-poetry hidden" aria-hidden="true">
+    <div id="poetry-letter" class="poetry-letter" title="点击编辑祝福文字">
+      <div id="poetry-to" class="poetry-to"></div>
+      <div id="poetry-lines" class="poetry-lines"></div>
+    </div>
+  </div>
+
+  <div id="lyric-line" class="lyric-line" aria-live="polite"></div>
+
+  <div id="hand-reticle" class="hand-reticle hidden" aria-hidden="true"></div>
+
+  <aside id="cam-hud" class="cam-hud hidden" aria-live="polite">
+    <div class="cam-hud-header">
+      <span class="cam-hud-title">手势交互</span>
+      <div class="cam-hud-actions">
+        <button id="btn-cam-collapse" class="cam-close cam-collapse-btn" title="收起或展开摄像头画面" aria-label="收起摄像头画面">收起</button>
+        <button id="btn-cam-close" class="cam-close" title="关闭摄像头" aria-label="关闭摄像头">×</button>
+      </div>
+    </div>
+    <div class="cam-preview-wrap">
+      <video id="webcam-video" playsinline muted></video>
+      <canvas id="webcam-canvas" width="208" height="156"></canvas>
+    </div>
+    <div id="gesture-badge" class="gesture-badge">准备中…</div>
+    <div id="cam-progress" class="cam-progress hidden" aria-hidden="true">
+      <div id="cam-progress-bar" class="cam-progress-bar"></div>
+    </div>
+    <div id="cam-error" class="cam-error hidden"></div>
+    <div class="gesture-legend">
+      <span>✊ 聚树</span>
+      <span>🖐 星云</span>
+      <span>🤏 抓照/星光</span>
+      <span>👋 旋转/远近缩放</span>
+      <span class="gesture-fireworks">
+        3 → 2 → 1 · 烟花秀<br>
+        <svg width="90" height="24" viewBox="0 0 90 24" role="img" aria-label="用同一只手伸出食指、中指和无名指，再依次收起无名指、中指">
+          <defs>
+            <g id="fireworks-hand-palm">
+              <path fill="#e8bf70" d="M4 11.5c-1.4.1-2.5 1.2-2.5 2.7 0 .8.3 1.5.8 2.1l3.1 3.6c1.3 1.5 2.6 2.1 4.8 2.1h3.6c3.7 0 6.2-2.7 6.2-6.2V13c0-1.5-1.1-2.6-2.6-2.6H7.6c-1 0-1.8.6-2.2 1.4-.4-.2-.9-.3-1.4-.3Z"/>
+              <path fill="none" stroke="#946529" stroke-linecap="round" d="M5.4 11.8 8 14.4c.6.6 1.6.8 2.4.5l1.8-.7"/>
+            </g>
+            <path id="fireworks-hand-index" d="M7 12 6.4 5.5"/>
+            <path id="fireworks-hand-middle" d="M11 12V3.5"/>
+          </defs>
+          <g fill="none" stroke="#e8bf70" stroke-width="3.2" stroke-linecap="round">
+            <use href="#fireworks-hand-index"/>
+            <use href="#fireworks-hand-middle"/>
+            <path d="M15 12l.6-6.5"/>
+            <use href="#fireworks-hand-index" x="34"/>
+            <use href="#fireworks-hand-middle" x="34"/>
+            <use href="#fireworks-hand-index" x="68"/>
+          </g>
+          <use href="#fireworks-hand-palm"/>
+          <use href="#fireworks-hand-palm" x="34"/>
+          <use href="#fireworks-hand-palm" x="68"/>
+          <path d="M24 12h7m-3-3 3 3-3 3m30-3h7m-3-3 3 3-3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </div>
+  </aside>
+
+  <input id="photo-input" type="file" accept="image/*" multiple class="hidden" />
+
+  <div id="photo-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+    <div class="photo-modal-card">
+      <div class="photo-modal-header">
+        <strong id="photo-modal-title">星河照片挂件</strong>
+        <button id="btn-photo-close" class="cam-close" aria-label="关闭照片管理">×</button>
+      </div>
+      <div id="photo-edit-actions" class="photo-modal-actions">
+        <button id="btn-photo-upload" class="tool-btn active">上传照片</button>
+        <button id="btn-photo-clear" class="tool-btn">清空</button>
+        <button id="btn-tree-share" class="tool-btn">分享圣诞树</button>
+        <button id="btn-tree-share-manage" class="tool-btn">管理分享</button>
+        <button id="btn-support-qr" class="tool-btn">赞赏二维码</button>
+      </div>
+      <p id="photo-modal-status" class="photo-modal-tip hidden" role="status"></p>
+      <div id="photo-grid" class="photo-grid"></div>
+      <p class="photo-modal-tip">张掌或切换「星云散开」查看照片。捏住可放大，松手放回。也可以点击照片打开，再点击画布返回。</p>
+    </div>
+  </div>
+
+  <dialog id="tree-share-dialog" class="tree-share-dialog" aria-labelledby="tree-share-title">
+    <div class="photo-modal-header">
+      <strong id="tree-share-title">分享圣诞树</strong>
+      <form method="dialog">
+        <button id="tree-share-close" class="cam-close" aria-label="关闭分享窗口">×</button>
+      </form>
+    </div>
+    <div id="tree-share-content"></div>
+    <p id="tree-share-status" class="photo-modal-tip" role="status"></p>
+  </dialog>
+
+  <div id="blessing-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="blessing-modal-title">
+    <div class="photo-modal-card">
+      <div class="photo-modal-header">
+        <strong id="blessing-modal-title">编辑冬日祝福</strong>
+        <button id="btn-blessing-close" class="cam-close" aria-label="关闭祝福编辑">×</button>
+      </div>
+      <label class="blessing-field">
+        <span>称呼 / 抬头</span>
+        <input id="input-blessing-to" class="blessing-input" type="text" maxlength="40" placeholder="例如：TO: 亲爱的你" />
+      </label>
+      <label class="blessing-field">
+        <span>祝福正文（每行一句）</span>
+        <textarea id="input-blessing-body" class="blessing-textarea" rows="6" placeholder="每行输入一句祝福语…"></textarea>
+      </label>
+      <div class="blessing-firework-fields">
+        <label class="blessing-field">
+          <span>祝福者名字（选填）</span>
+          <input id="input-blessing-sender" class="blessing-input" type="text" maxlength="16" placeholder="例如 小雪" />
+        </label>
+        <label class="blessing-field">
+          <span>烟花文字</span>
+          <input id="input-blessing-firework" class="blessing-input" type="text" maxlength="24" placeholder="圣诞快乐" />
+        </label>
+      </div>
+      <div class="photo-modal-actions">
+        <button id="btn-blessing-save" class="tool-btn active">保存并预览</button>
+        <button id="btn-blessing-reset" class="tool-btn">恢复默认</button>
+        <button id="btn-blessing-cancel" class="tool-btn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光/照片 · G 抓照片 · Space 暂停 · X 星云</div>
+  <div class="brand-mark" aria-hidden="true">
+    <span class="brand-origin">✧ Galaxy Christmas Tree ✧</span>
+    <span class="brand-from">From Dream</span>
+  </div>
+
+  <canvas id="blessing-finale" class="blessing-finale" role="img" hidden></canvas>
+
+  <div id="webgl-error" class="error-overlay hidden">
+    <strong id="webgl-error-title">无法启动 3D 星河场景</strong>
+    <p id="webgl-error-text">请使用支持 WebGL2 的最新版 Chrome、Edge、Safari 或 Firefox，并开启硬件加速。</p>
+    <div id="share-fallback" class="hidden"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

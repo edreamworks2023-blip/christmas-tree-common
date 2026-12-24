@@ -1,0 +1,73 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import { handleTreeShareAction, ShareError } from './handler.mjs';
+import { hash } from './validation.mjs';
+
+const headers = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'content-type, apikey',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Cache-Control': 'no-store',
+};
+
+const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'POST') return reply({ error: '不支持的请求' }, 405);
+
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return reply({ error: '请求不能为空' }, 400);
+
+    let bytes = 0;
+    const chunks: Uint8Array[] = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes > 2 * 1024 * 1024) {
+        await reader.cancel();
+        return reply({ error: '单次请求过大，请缩小图片后重试' }, 413);
+      }
+      chunks.push(value);
+    }
+
+    const body = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    let input: unknown;
+    try {
+      input = JSON.parse(new TextDecoder().decode(body));
+    } catch {
+      return reply({ error: '请求格式无效' }, 400);
+    }
+    if (!input || typeof input !== 'object') {
+      return reply({ error: '请求格式无效' }, 400);
+    }
+
+    const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const db = createClient(Deno.env.get('SUPABASE_URL') || '', secret, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const clientIp = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
+    const sourceHash = await hash(`${secret}|${clientIp}`);
+
+    return reply(await handleTreeShareAction(input, db, sourceHash));
+  } catch (error) {
+    if (error instanceof ShareError) {
+      return reply({ error: error.message }, error.status);
+    }
+    if (
+      error instanceof Error &&
+      /分享照片清单|照片清单|照片数量|JPEG|照片尺寸|照片编码|仅支持/.test(error.message)
+    ) {
+      return reply({ error: error.message }, 400);
+    }
+    console.error('Tree share failed');
+    return reply({ error: '分享服务暂时不可用，请稍后重试' }, 503);
+  }
+});
