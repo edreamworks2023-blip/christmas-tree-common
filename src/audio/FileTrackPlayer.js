@@ -36,14 +36,19 @@ export class FileTrackPlayer {
     this.onState = options.onState || (() => {});
     this.onMissing = options.onMissing || (() => {});
 
-    this.el = new Audio();
+    /* 用 <video> 而不是 <audio> 来承载音频：
+       浏览器的自动播放策略对静音 <video> 更宽松，能实现「一打开时间轴就走」 */
+    this.el = document.createElement('video');
     this.el.preload = 'auto';
     this.el.loop = true;
     this.el.playsInline = true;
     this.el.setAttribute('playsinline', '');
     this.el.setAttribute('webkit-playsinline', '');
+    this.el.setAttribute('muted', '');
+    this.el.setAttribute('autoplay', '');
+    this.el.muted = true;
     this.el.setAttribute('data-role', 'lover-track');
-    this.el.style.display = 'none';
+    this.el.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
     if (typeof document !== 'undefined' && document.body) {
       try { document.body.appendChild(this.el); } catch {}
     }
