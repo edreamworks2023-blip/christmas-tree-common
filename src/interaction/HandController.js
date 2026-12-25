@@ -1,4 +1,3 @@
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { mediaPipeAssetLoader } from './MediaPipeAssetLoader.js';
 
 const FIREWORKS_GESTURES = [3, 2, 1];
@@ -142,17 +141,10 @@ export class HandController {
 
   async _resolveWasmFilenames() {
     if (this.resolvedWasmFiles) return this.resolvedWasmFiles;
-    try {
-      const fileset = await FilesetResolver.forVisionTasks('');
-      const loaderFile = (fileset?.wasmLoaderPath || '').replace(/^\/+/, '') || 'vision_wasm_internal.js';
-      const wasmFile = (fileset?.wasmBinaryPath || '').replace(/^\/+/, '') || 'vision_wasm_internal.wasm';
-      this.resolvedWasmFiles = { loaderFile, wasmFile };
-    } catch {
-      this.resolvedWasmFiles = {
-        loaderFile: 'vision_wasm_internal.js',
-        wasmFile: 'vision_wasm_internal.wasm',
-      };
-    }
+    this.resolvedWasmFiles = {
+      loaderFile: 'vision_wasm_internal.js',
+      wasmFile: 'vision_wasm_internal.wasm',
+    };
     return this.resolvedWasmFiles;
   }
 
@@ -180,6 +172,8 @@ export class HandController {
   }
 
   async _createLandmarker(onProgress) {
+    /* 手势模型只在用户点「手势」时才加载，避免进入页面时下载 19MB 造成卡顿 */
+    const { HandLandmarker } = await import('@mediapipe/tasks-vision');
     const { loaderFile, wasmFile } = await this._resolveWasmFilenames();
     const { loaderBytes, wasmBytes, modelBytes } = await mediaPipeAssetLoader.loadBundle({
       loaderFile,

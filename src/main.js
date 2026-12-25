@@ -1,6 +1,5 @@
 import './style.css';
 import { Experience } from './scene/Experience.js';
-import { HandController } from './interaction/HandController.js';
 import { Controls } from './ui/Controls.js';
 import { setupMobileLandscape } from './ui/MobileLandscape.js';
 import { SoundEngine } from './audio/SoundEngine.js';
@@ -29,8 +28,6 @@ function showFatalError(msg) {
   errorTitle.textContent = sharedTree?.greeting || '无法打开圣诞树分享';
   fallback.replaceChildren();
   if (sharedTree) {
-    const blessing = document.createElement('p');
-    blessing.textContent = [sharedTree.blessing?.to, ...(sharedTree.blessing?.lines || [])].filter(Boolean).join('\n');
     const grid = document.createElement('div');
     grid.className = 'photo-grid';
     for (const photo of sharedTree.photos) {
@@ -44,7 +41,7 @@ function showFatalError(msg) {
       original.append(img);
       grid.append(original);
     }
-    fallback.append(blessing, grid);
+    fallback.append(grid);
   }
   fallback.append(makeTree);
 }
@@ -103,7 +100,7 @@ async function start() {
 
   if (sharedId !== null) {
     errorTitle.textContent = '正在打开圣诞树分享';
-    errorText.textContent = '正在读取照片和祝福…';
+    errorText.textContent = '正在读取照片…';
     errorOverlay.classList.remove('hidden');
     sharedTree = await readTreeShare(sharedId);
     errorOverlay.classList.add('hidden');
@@ -148,15 +145,12 @@ async function start() {
     },
     onIntroReveal: () => document.body.classList.remove('intro-pending'),
     onIntroComplete: () => {
-      controls?.playIntroPoetry();
       syncPlayback();
-      handController.schedulePreload();
     },
     onFocusChange: (photoId) => {
       controls?.syncModeUI();
       if (photoId) sound.playSfx('flip');
     },
-    onReticleUpdate: (st) => controls?.updateReticle(st),
     onCanvasTap: () => landscape?.toggleControls(),
     onPhotoFireworksChange: (playing, failed) => {
       controls?.syncPhotoFireworksUI(playing, failed);
@@ -165,39 +159,8 @@ async function start() {
     playFireworksWithoutPhotos: (complete) => controls.playFireworksWithoutPhotos(complete),
   });
 
-  const handController = new HandController({
-    video: document.getElementById('webcam-video'),
-    previewCanvas: document.getElementById('webcam-canvas'),
-    onStateChange: (st) => controls?.handleCamState(st),
-    onGestureLabel: (text, active) => controls?.handleGestureLabel(text, active),
-    onFireworksGesture: () => controls?.startFireworks(),
-    onModeCommand: (mode) => {
-      if (experience.photoFireworks.playing) return;
-      if (mode === 'SCATTER' && experience.mode === 'FOCUS') return;
-      if (experience.mode !== mode) {
-        experience.setMode(mode);
-        controls?.syncModeUI();
-        sound.playSfx(mode === 'SCATTER' ? 'explode' : 'gather');
-      }
-    },
-    hasPhotos: () =>
-      experience.photoWall.hasVisiblePhotos() &&
-      (experience.mode === 'SCATTER' || experience.mode === 'FOCUS'),
-    onPinchGrab: (ndcX, ndcY) => {
-      experience.grabNearestPhoto(ndcX, ndcY, true);
-    },
-    onPinchRelease: () => experience.releasePinchedPhoto(),
-    onPinchSpark: (ndcX, ndcY) => {
-      experience.triggerSparkAtNDC(ndcX, ndcY);
-    },
-    onFrame: (handState, dt) => {
-      experience.applyHandInput(handState, dt);
-    },
-  });
-
   controls = new Controls({
     experience,
-    handController,
     photoStore,
     sharedTree,
     sound,

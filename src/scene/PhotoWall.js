@@ -50,6 +50,7 @@ export class PhotoWall {
     this.sharedRimGeom.rotateX(Math.PI / 2);
     this._sortList = [];
     this._layoutList = [];
+    this._revealStartElapsed = null;
   }
 
   hasVisiblePhotos() {
@@ -157,7 +158,7 @@ export class PhotoWall {
     return frameTex;
   }
 
-  addPhoto({ id, dataUrl }) {
+  addPhoto({ id, dataUrl, loadDelay = 0 }) {
     if (this.items.some((it) => it.id === id)) return;
 
     const cardGroup = new THREE.Group();
@@ -173,6 +174,7 @@ export class PhotoWall {
 
     // 拍立得风格画布：白边 + 底部留白加宽
     const img = new Image();
+    img.decoding = 'async';
     if (/^https?:\/\//i.test(dataUrl)) img.crossOrigin = 'anonymous';
     img.onload = () => {
       const PW = 512, PH = 600, PAD = 26, PHOTO = 460;
@@ -206,7 +208,11 @@ export class PhotoWall {
       }
       tex.needsUpdate = true;
     };
-    img.src = dataUrl;
+    if (loadDelay > 0) {
+      setTimeout(() => { img.src = dataUrl; }, loadDelay);
+    } else {
+      img.src = dataUrl;
+    }
 
     const photoMat = new THREE.MeshBasicMaterial({
       map: tex,
@@ -256,6 +262,7 @@ export class PhotoWall {
       sortDepth: 0,
       flyT: 0,
       flyDelay: (this.items.length % 12) * 0.16,
+      revealDelay: this.items.length * 0.065,
       flyStart: null,
     });
 
@@ -445,9 +452,11 @@ export class PhotoWall {
     const introReveal = smoothstep(0.68, 0.96, introProgress);
     if (introReveal <= 0.001) {
       this.group.visible = false;
+      this._revealStartElapsed = null;
       return;
     }
     this.group.visible = true;
+    if (this._revealStartElapsed === null) this._revealStartElapsed = elapsed;
 
     const morph = smoothstep(0.0, 1.0, scatterFactor);
     const scatterReveal = smoothstep(0.18, 0.72, scatterFactor);
@@ -486,7 +495,9 @@ export class PhotoWall {
       const treeScale = 0.52 * introReveal;
       const baseScale = THREE.MathUtils.lerp(treeScale, galleryScale, scatterReveal);
       const targetScale = isFocused ? 1 : baseScale * (item.flyT >= 1 ? 1 : 0.22 + 0.78 * Math.min(1, item.flyT * 1.5));
-      const targetOpacity = isFocused ? 1 : (mode === 'FOCUS' ? 0.16 : 1) * Math.max(scatterReveal, treeReveal) * introReveal;
+      const allowReveal = isFocused || introProgress >= 0.999 ||
+        elapsed >= this._revealStartElapsed + (item.revealDelay || 0);
+      const targetOpacity = !allowReveal ? 0 : (isFocused ? 1 : (mode === 'FOCUS' ? 0.16 : 1) * Math.max(scatterReveal, treeReveal) * introReveal);
       const targetPos = this._targetPos.copy(item.targetPos);
 
       /* 飞入动画：从画外飞向挂点 */

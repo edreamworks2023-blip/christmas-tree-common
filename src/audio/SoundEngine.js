@@ -56,19 +56,22 @@ export class SoundEngine {
     this.filePlayer = new FileTrackPlayer({
       onLyric: options.onLyric || (() => {}),
       onLyricSource: options.onLyricSource || (() => {}),
-      onState: (playing) => {
-        if (this.currentTrack?.file) this.onChange(playing);
+      onState: () => {
+        if (this.currentTrack?.file) this._emitChange();
       },
       onMissing: (track) => {
         // 该曲目缺音频文件 → 停在原地并提示，不乱跳
         this.onTrackMissing?.(track);
       },
     });
+    /* 页面一打开就把当前曲目下载好，输完密码 / 点一下即可立刻出声 */
+    if (this.currentTrack?.file) this.filePlayer.preload(this.currentTrack);
   }
 
   get isPlaying() {
     if (!this.enabled || this.suspendedByPage) return false;
-    if (this.currentTrack?.file) return this.filePlayer.playing;
+    /* 静音兜底播放不算“已出声”，这样点音乐按钮 / 任意位置都能把声音打开 */
+    if (this.currentTrack?.file) return Boolean(this.filePlayer.playing && !this.filePlayer.el?.muted);
     return Boolean(
       this.ctx &&
       this.ctx.state === 'running' &&
@@ -391,9 +394,12 @@ export class SoundEngine {
 
     /* 真实录音音轨：用 HTMLAudioElement 播放，不依赖 WebAudio 时钟 */
     if (track.file) {
-      this.filePlayer.load(track).then((ok) => {
-        if (ok) this.filePlayer.play().catch(() => {});
-      });
+      this.filePlayer
+        .load(track)
+        .then((ok) => {
+          if (ok) this.filePlayer.play().catch(() => {});
+        })
+        .catch(() => {});
       this._emitChange();
       return;
     }
@@ -548,6 +554,7 @@ export class SoundEngine {
   }
 
   markSceneReady() {
+    this._configureAudioSession();
     if (this.readyToPlay) return;
     this.readyToPlay = true;
     if (!this.enabled || this.suspendedByPage) return;
@@ -565,11 +572,14 @@ export class SoundEngine {
 
   async unlock({ fromGesture = true } = {}) {
     if (!this.enabled || this.suspendedByPage) return false;
+    this._configureAudioSession();
 
     /* 真实音轨：首次交互时把「静音播放」恢复成有声 */
     if (this.currentTrack?.file) {
-      this.filePlayer.unmuteIfNeeded();
-      if (!this.filePlayer.playing) this.filePlayer.play().catch(() => {});
+      /* 之前下载失败 / 还没开始加载时，借这次交互再补加载一次 */
+      if (!this.filePlayer.el?.src && this.readyToPlay) this.startMusicPlayback();
+      const started = this.filePlayer.unmuteIfNeeded();
+      if (!started) this.filePlayer.play().catch(() => {});
       this._emitChange();
       return this.isPlaying;
     }
@@ -581,7 +591,6 @@ export class SoundEngine {
       return false;
     }
 
-    this._configureAudioSession();
     const ctx = this.ensureAudio();
     if (isIOS && fromGesture && ctx && ctx.state !== 'running') {
       this._primeIOSAudio(ctx);
@@ -609,11 +618,14 @@ export class SoundEngine {
     this.enabled = true;
     this.readyToPlay = true;
     this.stopMusicPlayback();
-    await this.unlock({ fromGesture: true });
+    this._configureAudioSession();
     if (this.currentTrack?.file) {
       this.startMusicPlayback();
-    } else if (this.enabled && this.ctx?.state === 'running' && !this.musicTimer) {
-      this.startMusicPlayback();
+    } else {
+      await this.unlock({ fromGesture: true });
+      if (this.enabled && this.ctx?.state === 'running' && !this.musicTimer) {
+        this.startMusicPlayback();
+      }
     }
     this._emitChange();
     return this.currentTrack;
@@ -649,6 +661,13 @@ export class SoundEngine {
 
     if (this.enabled) {
       this._configureAudioSession();
+      if (this.currentTrack?.file) {
+        if (this.readyToPlay) {
+          this.filePlayer.play().catch(() => {});
+        }
+        this._emitChange();
+        return;
+      }
       if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' && typeof this.ctx.resume === 'function') {
         try {
           await this.ctx.resume();

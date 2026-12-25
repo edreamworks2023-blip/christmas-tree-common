@@ -25,7 +25,6 @@ function rgbCss(rgb, boost = 1, alpha = 1) {
 export async function renderTreeSharePoster({
   treeCanvas,
   greeting = 'Merry Christmas',
-  blessing = { to: '', lines: [] },
   sharerName = '',
   themeId = 'classicEmerald',
   photoCount = 0,
@@ -126,7 +125,7 @@ export async function renderTreeSharePoster({
   roundRectPath(ctx, cardX, cardY, cardW, cardH, 28);
   ctx.stroke();
 
-  // 卡片顶部：品牌标识 + 主题祝福语 + 抬头
+  // 卡片顶部：品牌标识 + 主题标题
   ctx.textAlign = 'center';
   ctx.fillStyle = accent;
   ctx.font = '600 21px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -139,17 +138,6 @@ export async function renderTreeSharePoster({
   ctx.font = 'italic 64px Georgia, "Times New Roman", "PingFang SC", serif';
   ctx.fillText(cleanGreeting, W / 2, cardY + 112, cardW - 96);
   ctx.restore();
-
-  const toText = String(blessing?.to || '').trim();
-  if (toText) {
-    ctx.save();
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = 'rgba(255, 246, 238, 0.94)';
-    ctx.font = 'italic 40px Georgia, "STKaiti", "KaiTi", serif';
-    ctx.fillText(toText, W / 2, cardY + 172, cardW - 120);
-    ctx.restore();
-  }
 
   // 3. 底部二维码区（参考图 2 左二维码 + 右说明）
   const qrCanvas = document.createElement('canvas');
@@ -185,7 +173,7 @@ export async function renderTreeSharePoster({
   ctx.fillStyle = 'rgba(246, 232, 218, 0.78)';
   ctx.font = '24px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    photoCount > 0 ? '旋转赏树 · 星云看照片 · 读冬日祝福' : '旋转赏树 · 赏星河粒子 · 读冬日祝福',
+    photoCount > 0 ? '旋转赏树 · 星云看照片 · 点亮星河' : '旋转赏树 · 赏星河粒子 · 点亮星河',
     396,
     1276,
     W - 456
@@ -194,7 +182,7 @@ export async function renderTreeSharePoster({
   ctx.fillStyle = 'rgba(246, 232, 218, 0.56)';
   ctx.font = '21px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    photoCount > 0 ? `${theme.name} · 共 ${photoCount} 张星河照片` : `${theme.name} · 专属星河祝福`,
+    photoCount > 0 ? `${theme.name} · 共 ${photoCount} 张星河照片` : `${theme.name} · 星河圣诞树`,
     396,
     1324,
     W - 456

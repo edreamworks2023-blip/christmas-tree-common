@@ -45,7 +45,6 @@ export class FileTrackPlayer {
     this.el.setAttribute('playsinline', '');
     this.el.setAttribute('webkit-playsinline', '');
     this.el.setAttribute('muted', '');
-    this.el.setAttribute('autoplay', '');
     this.el.muted = true;
     this.el.setAttribute('data-role', 'lover-track');
     this.el.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
@@ -55,12 +54,25 @@ export class FileTrackPlayer {
 
     this.lyrics = [];
     this.lyricIndex = -2;
-    this.muted = false;
+    this.muted = true;
     this.baseVolume = 0.92;
     this.ducked = false;
     this.track = null;
     this._raf = 0;
     this._lyricToken = 0;
+    this._blobUrls = new Map();
+    this._sourcePromises = new Map();
+    this._playPromise = null;
+    this._wantSound = false;
+
+    this._onCanPlay = () => {
+      if (!this.el?.src || !this.el.paused || !this.el.muted) return;
+      this.el.play().catch(() => {});
+    };
+    this.el.addEventListener('canplay', this._onCanPlay);
+    for (const eventName of ['playing', 'pause', 'ended', 'error']) {
+      this.el.addEventListener(eventName, () => this.onState(this.playing));
+    }
   }
 
   get playing() {
@@ -71,38 +83,76 @@ export class FileTrackPlayer {
     return this.el ? this.el.currentTime : 0;
   }
 
+  /**
+   * 把音频下载成 Blob 再用 blob: 地址播放。
+   * 这样不依赖服务端的 Range 分段支持（Cloudflare Pages 直接上传会忽略 Range），
+   * iOS Safari 也能正常起播、循环和拖动进度。
+   */
+  _resolveSource(file) {
+    if (this._blobUrls.has(file)) return Promise.resolve(this._blobUrls.get(file));
+    if (this._sourcePromises.has(file)) return this._sourcePromises.get(file);
+
+    const promise = (async () => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await fetch(file);
+          if (!response.ok) throw new Error(`音频加载失败 (${response.status})`);
+          const type = (response.headers?.get?.('content-type') || '').toLowerCase();
+          if (type.includes('text/html')) throw new Error('音频地址返回了网页内容');
+          const blob = await response.blob();
+          if (!blob.size || blob.size < 1024) throw new Error('音频文件为空');
+          const url = URL.createObjectURL(blob);
+          this._blobUrls.set(file, url);
+          return url;
+        } catch (err) {
+          lastError = err;
+          if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 450));
+        }
+      }
+      throw lastError;
+    })();
+
+    this._sourcePromises.set(file, promise);
+    return promise.finally(() => this._sourcePromises.delete(file));
+  }
+
+  /** 提前下载当前曲目，进入页面 / 输密码时就已经准备好 */
+  preload(track) {
+    if (!track?.file) return;
+    this._resolveSource(track.file).catch(() => {});
+  }
+
   async load(track) {
     if (!track?.file) return false;
-    /* 音频文件不存在时优雅降级（换下一首），而不是静默失败 */
-    try {
-      const head = await fetch(track.file, { method: 'HEAD', cache: 'no-store' });
-      if (!head.ok) { this.onMissing(track); return false; }
-    } catch {
-      this.onMissing(track);
-      return false;
-    }
+
     const token = ++this._lyricToken;
     this.track = track;
     this.lyrics = [];
     this.lyricIndex = -2;
-
-    this.el.src = track.file;
-    this.el.loop = true;
-    this.el.volume = this.baseVolume;
-    this.el.muted = true;
-    this.muted = true;
-    try {
-      this.el.load();
-    } catch {}
-
     this.onLyric(track.title || track.name || '');
-    /* 媒体就绪后兜底起播（应对 play() 早于加载完成的情况） */
-    this._onCanPlay = () => {
-      if (this.playing) return;
-      if (!this.el.paused) return;
-      this.el.play().catch(() => {});
-    };
-    this.el.addEventListener('canplay', this._onCanPlay);
+
+    let url;
+    try {
+      url = await this._resolveSource(track.file);
+    } catch {
+      if (token === this._lyricToken) this.onMissing(track);
+      return false;
+    }
+    if (token !== this._lyricToken) return false;
+
+    if (this.el.src !== url) {
+      this.el.src = url;
+      this.el.loop = true;
+      this.el.volume = this.baseVolume;
+      this.el.muted = true;
+      this.muted = true;
+      try {
+        this.el.load();
+      } catch {}
+    } else {
+      this.el.loop = true;
+    }
     this._tick();
     this._loadLyrics(track, token);
     return true;
@@ -119,38 +169,46 @@ export class FileTrackPlayer {
     });
   }
 
-  /**
-   * 播放策略：
-   *  1) 立刻同步调用 el.play() —— 保住 iOS 的用户手势授权链
-   *  2) 被策略拦截 → 静音播放（iOS 允许静音自动播放），等首次交互再开声
-   *  3) 音频还没就绪 → 等 canplay 再补一次
-   */
   async play() {
     if (!this.el?.src) return false;
-    if (this.playing) return true;
+    if (this._playPromise) return this._playPromise;
+    this._playPromise = this._playInternal().finally(() => {
+      this._playPromise = null;
+    });
+    return this._playPromise;
+  }
 
-    /* 1) 先尝试有声播放（浏览器允许自动播放时直接出声） */
-    this.el.muted = false;
-    this.muted = false;
-    const first = this.el.play();
-    if (first && typeof first.then === 'function') {
-      try {
-        await first;
-        this.onState(true);
-        return true;
-      } catch { /* 继续走静音分支 */ }
+  /**
+   * 播放策略：
+   *  1) 先尝试有声播放（已交互过时直接出声）
+   *  2) 被策略拦截 → 静音播放（iOS 允许静音自动播放），等首次交互再开声
+   */
+  async _playInternal() {
+    /* 已经在静音播放：只尝试开声，失败则保持静音继续走时间轴 */
+    if (this.playing && !this.el.muted) {
+      this.muted = false;
+      this.onState(true);
+      return true;
     }
 
-    /* 被自动播放策略拦截 → 静音播放 */
-    this.el.muted = true;
-    this.muted = true;
-    await this._whenReady();
+    this.el.muted = false;
+    this.muted = false;
+    this.el.volume = this.baseVolume;
     try {
       await this.el.play();
       this.onState(true);
       return true;
     } catch {
-      /* 再等一次，媒体彻底就绪后重试 */
+      /* 有声播放被拦截，继续走静音兜底 */
+    }
+
+    this.el.muted = true;
+    this.muted = true;
+    try {
+      await this.el.play();
+      this.onState(true);
+      return true;
+    } catch {
       await this._whenReady(6000);
       try {
         await this.el.play();
@@ -171,17 +229,23 @@ export class FileTrackPlayer {
 
   /** 首次用户交互时：把静音播放恢复成有声 */
   unmuteIfNeeded() {
-    if (!this.el || !this.muted) return false;
+    if (!this.el) return false;
+    this._wantSound = true;
+    if (!this.el.src) return false;
     this.el.muted = false;
+    this.muted = false;
+    this.el.volume = this.baseVolume;
     const p = this.el.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         this.el.muted = true;
         this.muted = true;
       });
+      this.onState(!this.el.paused);
       return true;
     }
-    return false;
+    this.onState(!this.el.paused);
+    return !this.el.paused;
   }
 
   setVolume(v) {
@@ -290,6 +354,10 @@ export class FileTrackPlayer {
     cancelAnimationFrame(this._raf);
     if (this._onCanPlay) this.el.removeEventListener('canplay', this._onCanPlay);
     clearTimeout(this._duckTimer);
+    for (const url of this._blobUrls.values()) {
+      try { URL.revokeObjectURL(url); } catch {}
+    }
+    this._blobUrls.clear();
     try {
       this.el.pause();
       this.el.removeAttribute('src');

@@ -25,8 +25,8 @@
   <h1
     id="greeting"
     class="greeting"
-    title="点击编辑祝福语（Enter 确认）"
-    aria-label="圣诞祝福语，点击可修改"
+    title="点击编辑标题（Enter 确认）"
+    aria-label="圣诞标题，点击可修改"
   >Merry Christmas</h1>
 
   <div class="toolbar" role="toolbar" aria-label="圣诞树控制栏">
@@ -53,15 +53,10 @@
       </select>
     </label>
 
-    <button id="btn-cam" class="tool-btn cam-btn" title="开启摄像头手势交互" aria-label="开启或关闭手势控制">
-      <span class="cam-dot" aria-hidden="true"></span>
-      <span>手势</span>
-    </button>
     <button id="btn-photos" class="tool-btn" title="管理交互照片挂件 (G)" aria-label="管理照片挂件">
       <span>照片</span>
       <span id="photo-badge" class="photo-badge hidden">0</span>
     </button>
-    <button id="btn-blessing" class="tool-btn" title="编辑开场结束后的祝福文字" aria-label="编辑祝福文字">祝福</button>
     <a id="make-own-tree" class="tool-btn hidden">制作我的圣诞树</a>
 
     <button id="btn-reset" class="tool-btn" title="重置视角 (R)" aria-label="重置相机视角">重置</button>
@@ -98,66 +93,7 @@
     </svg>
   </button>
 
-  <div id="intro-poetry" class="intro-poetry hidden" aria-hidden="true">
-    <div id="poetry-letter" class="poetry-letter" title="点击编辑祝福文字">
-      <div id="poetry-to" class="poetry-to"></div>
-      <div id="poetry-lines" class="poetry-lines"></div>
-    </div>
-  </div>
-
   <div id="lyric-line" class="lyric-line" aria-live="polite"></div>
-
-  <div id="hand-reticle" class="hand-reticle hidden" aria-hidden="true"></div>
-
-  <aside id="cam-hud" class="cam-hud hidden" aria-live="polite">
-    <div class="cam-hud-header">
-      <span class="cam-hud-title">手势交互</span>
-      <div class="cam-hud-actions">
-        <button id="btn-cam-collapse" class="cam-close cam-collapse-btn" title="收起或展开摄像头画面" aria-label="收起摄像头画面">收起</button>
-        <button id="btn-cam-close" class="cam-close" title="关闭摄像头" aria-label="关闭摄像头">×</button>
-      </div>
-    </div>
-    <div class="cam-preview-wrap">
-      <video id="webcam-video" playsinline muted></video>
-      <canvas id="webcam-canvas" width="208" height="156"></canvas>
-    </div>
-    <div id="gesture-badge" class="gesture-badge">准备中…</div>
-    <div id="cam-progress" class="cam-progress hidden" aria-hidden="true">
-      <div id="cam-progress-bar" class="cam-progress-bar"></div>
-    </div>
-    <div id="cam-error" class="cam-error hidden"></div>
-    <div class="gesture-legend">
-      <span>✊ 聚树</span>
-      <span>🖐 星云</span>
-      <span>🤏 抓照/星光</span>
-      <span>👋 旋转/远近缩放</span>
-      <span class="gesture-fireworks">
-        3 → 2 → 1 · 烟花秀<br>
-        <svg width="90" height="24" viewBox="0 0 90 24" role="img" aria-label="用同一只手伸出食指、中指和无名指，再依次收起无名指、中指">
-          <defs>
-            <g id="fireworks-hand-palm">
-              <path fill="#e8bf70" d="M4 11.5c-1.4.1-2.5 1.2-2.5 2.7 0 .8.3 1.5.8 2.1l3.1 3.6c1.3 1.5 2.6 2.1 4.8 2.1h3.6c3.7 0 6.2-2.7 6.2-6.2V13c0-1.5-1.1-2.6-2.6-2.6H7.6c-1 0-1.8.6-2.2 1.4-.4-.2-.9-.3-1.4-.3Z"/>
-              <path fill="none" stroke="#946529" stroke-linecap="round" d="M5.4 11.8 8 14.4c.6.6 1.6.8 2.4.5l1.8-.7"/>
-            </g>
-            <path id="fireworks-hand-index" d="M7 12 6.4 5.5"/>
-            <path id="fireworks-hand-middle" d="M11 12V3.5"/>
-          </defs>
-          <g fill="none" stroke="#e8bf70" stroke-width="3.2" stroke-linecap="round">
-            <use href="#fireworks-hand-index"/>
-            <use href="#fireworks-hand-middle"/>
-            <path d="M15 12l.6-6.5"/>
-            <use href="#fireworks-hand-index" x="34"/>
-            <use href="#fireworks-hand-middle" x="34"/>
-            <use href="#fireworks-hand-index" x="68"/>
-          </g>
-          <use href="#fireworks-hand-palm"/>
-          <use href="#fireworks-hand-palm" x="34"/>
-          <use href="#fireworks-hand-palm" x="68"/>
-          <path d="M24 12h7m-3-3 3 3-3 3m30-3h7m-3-3 3 3-3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-    </div>
-  </aside>
 
   <input id="photo-input" type="file" accept="image/*" multiple class="hidden" />
 
@@ -172,7 +108,6 @@
         <button id="btn-photo-clear" class="tool-btn">清空</button>
         <button id="btn-tree-share" class="tool-btn">分享圣诞树</button>
         <button id="btn-tree-share-manage" class="tool-btn">管理分享</button>
-        <button id="btn-support-qr" class="tool-btn">赞赏二维码</button>
       </div>
       <p id="photo-modal-status" class="photo-modal-tip hidden" role="status"></p>
       <div id="photo-grid" class="photo-grid"></div>
@@ -190,38 +125,6 @@
     <div id="tree-share-content"></div>
     <p id="tree-share-status" class="photo-modal-tip" role="status"></p>
   </dialog>
-
-  <div id="blessing-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="blessing-modal-title">
-    <div class="photo-modal-card">
-      <div class="photo-modal-header">
-        <strong id="blessing-modal-title">编辑冬日祝福</strong>
-        <button id="btn-blessing-close" class="cam-close" aria-label="关闭祝福编辑">×</button>
-      </div>
-      <label class="blessing-field">
-        <span>称呼 / 抬头</span>
-        <input id="input-blessing-to" class="blessing-input" type="text" maxlength="40" placeholder="例如：TO: 亲爱的你" />
-      </label>
-      <label class="blessing-field">
-        <span>祝福正文（每行一句）</span>
-        <textarea id="input-blessing-body" class="blessing-textarea" rows="6" placeholder="每行输入一句祝福语…"></textarea>
-      </label>
-      <div class="blessing-firework-fields">
-        <label class="blessing-field">
-          <span>祝福者名字（选填）</span>
-          <input id="input-blessing-sender" class="blessing-input" type="text" maxlength="16" placeholder="例如 小雪" />
-        </label>
-        <label class="blessing-field">
-          <span>烟花文字</span>
-          <input id="input-blessing-firework" class="blessing-input" type="text" maxlength="24" placeholder="圣诞快乐" />
-        </label>
-      </div>
-      <div class="photo-modal-actions">
-        <button id="btn-blessing-save" class="tool-btn active">保存并预览</button>
-        <button id="btn-blessing-reset" class="tool-btn">恢复默认</button>
-        <button id="btn-blessing-cancel" class="tool-btn">取消</button>
-      </div>
-    </div>
-  </div>
 
   <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光/照片 · G 抓照片 · Space 暂停 · X 星云</div>
   <div class="brand-mark" aria-hidden="true">
